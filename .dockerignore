@@ -1,0 +1,15 @@
+.env
+.venv/
+venv/
+temp/
+input/
+archive/
+__pycache__/
+*.py[cod]
+.git/
+*.md
+*.bat
+*.command
+_setup.sh
+Инструкция.txt
+*.zip

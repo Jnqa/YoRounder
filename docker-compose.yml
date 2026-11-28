@@ -1,0 +1,18 @@
+services:
+  # Режим «сервер»: бот работает постоянно и сам перезапускается
+  bot:
+    build: .
+    container_name: yorounder-bot
+    restart: unless-stopped
+    env_file: .env          # BOT_TOKEN=...
+
+  # Режим «отправка из папки input» — одноразовый, сам не стартует
+  # Запуск: docker compose run --rm sender
+  sender:
+    build: .
+    profiles: ["manual"]
+    command: ["python", "sender.py"]
+    env_file: .env          # BOT_TOKEN=... и TARGET_CHAT_ID=...
+    volumes:
+      - ./input:/app/input
+      - ./archive:/app/archive
