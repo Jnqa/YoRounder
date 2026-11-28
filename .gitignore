@@ -2,6 +2,7 @@
 *.py[cod]
 .envinput/*
 .venv/
+.env
 __pycache__/
 archive/
 temp/

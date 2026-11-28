@@ -18,6 +18,27 @@ $env:BOT_TOKEN = "ваш_токен_от_BotFather"
 .\.venv\Scripts\python.exe bot.py
 ```
 
+## Docker
+
+Скопируйте `.env.example` в `.env` и укажите BOT-токен.
+Затем запустите бота:
+
+```powershell
+docker compose up -d --build
+```
+
+Остановить бота:
+
+```powershell
+docker compose down
+```
+
+Чтобы отправить кружки из папки `input`, выполните однократную обработку:
+
+```powershell
+docker compose run --rm sender
+```
+
 
 ---
 # Mac
