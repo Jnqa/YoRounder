@@ -1,0 +1,7 @@
+!input/.gitkeep
+*.py[cod]
+.envinput/*
+.venv/
+__pycache__/
+archive/
+temp/
