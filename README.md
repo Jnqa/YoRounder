@@ -21,22 +21,19 @@ $env:BOT_TOKEN = "ваш_токен_от_BotFather"
 ## Docker
 
 Скопируйте `.env.example` в `.env` и укажите BOT-токен.
+
+```.env:
+BOT_TOKEN=123456789:AAH...
+TARGET_CHAT_ID=твой_id
+```
+
 Затем запустите бота:
 
 ```powershell
-docker compose up -d --build
-```
-
-Остановить бота:
-
-```powershell
-docker compose down
-```
-
-Чтобы отправить кружки из папки `input`, выполните однократную обработку:
-
-```powershell
-docker compose run --rm sender
+docker compose up -d --build        # бот (режим «сервер»), перезапускается сам
+docker compose logs -f bot          # посмотреть логи
+docker compose run --rm sender      # отправить всё из ./input (после отправки видео уходят в ./archive)
+docker compose down                 # остановить бота
 ```
 
 
