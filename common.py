@@ -70,3 +70,10 @@ def forget(name: str) -> None:
         lines = ENV_PATH.read_text(encoding="utf-8-sig").splitlines()
         lines = [ln for ln in lines if not ln.strip().startswith(f"{name}=")]
         ENV_PATH.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def get_valid(name: str):
+    """Возвращает сохранённое значение, если оно есть и корректно; иначе None (ничего не спрашивает)."""
+    load_dotenv(ENV_PATH, override=True)
+    value = os.getenv(name, "").strip()
+    return value if value and FIELDS[name]["regex"].match(value) else None

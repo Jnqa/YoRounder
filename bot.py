@@ -3,17 +3,17 @@ import logging
 import os
 import sys
 import uuid
+from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramUnauthorizedError
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BotCommand, FSInputFile, Message
 
-import imageio_ffmpeg
-
 from common import BASE_DIR, ensure_env, forget
-
-FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
+from encoder import (
+    MAX_NOTE_BYTES, NoteTooBig, fmt_mb, fmt_time, is_trimmed, label, probe, render_and_send,
+)
 
 ensure_env("BOT_TOKEN")
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -25,12 +25,17 @@ dp = Dispatcher()
 TEMP_DIR = BASE_DIR / "temp"
 TEMP_DIR.mkdir(exist_ok=True)
 
+# Если накопилась очередь (бот был выключен), одновременно кодируем не больше двух видео
+ENCODE_SLOTS = asyncio.Semaphore(2)
+
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
     await message.answer(
         "Привет! Пришли мне любое видео (или видеофайлом), и я сделаю из него кружок.\n"
-        "Ограничение Telegram: длительность до 1 минуты, размер файла до 20 МБ.\n\n"
+        "Ограничение Telegram: размер исходного файла до 20 МБ. "
+        "Видео длиннее минуты обрежется до первой минуты, "
+        "а слишком тяжёлое я автоматически сожму (лимит кружка — 12 МБ).\n\n"
         "Команда /id покажет ваш Telegram ID."
     )
 
@@ -42,6 +47,13 @@ async def cmd_id(message: Message):
         "Нажмите на число, чтобы скопировать.",
         parse_mode="HTML",
     )
+
+
+async def _edit(msg: Message, text: str) -> None:
+    try:
+        await msg.edit_text(text)
+    except Exception:
+        pass  # не критично, если не удалось обновить статус
 
 
 @dp.message(F.video | F.document)
@@ -64,65 +76,53 @@ async def handle_video(message: Message):
     status_msg = await message.answer("⏳ Обрабатываю видео...")
 
     uid = uuid.uuid4().hex
-    input_path = str(TEMP_DIR / f"in_{uid}.mp4")
-    output_path = str(TEMP_DIR / f"out_{uid}.mp4")
+    input_path = TEMP_DIR / f"in_{uid}.mp4"
+    output_path = TEMP_DIR / f"out_{uid}.mp4"
 
     try:
         file = await bot.get_file(media.file_id)
-        await bot.download_file(file.file_path, input_path)
+        await bot.download_file(file.file_path, str(input_path))
 
-        cmd = [
-            FFMPEG_EXE,
-            "-y",
-            "-protocol_whitelist",
-            "file",
-            "-format_whitelist",
-            "mov,mp4,matroska,webm,avi,gif,mpegts,flv,3gp,ogg",
-            "-i",
-            input_path,
-            "-t",
-            "60",
-            "-vf",
-            "crop='min(iw,ih)':'min(iw,ih)',scale=384:384,format=yuv420p",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "fast",
-            "-crf",
-            "26",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
-            "-movflags",
-            "+faststart",
-            output_path,
-        ]
+        info = await probe(input_path, safe=True)
 
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        _, stderr = await process.communicate()
+        async def send(path: Path, side: int) -> None:
+            await message.answer_video_note(video_note=FSInputFile(path), length=side)
 
-        if process.returncode != 0:
-            logging.error("FFmpeg error: %s", stderr.decode(errors="replace"))
-            await status_msg.edit_text("❌ Не удалось обработать видео.")
-            return
+        async def on_step(step) -> None:
+            if step.attempt > 0:
+                await _edit(
+                    status_msg,
+                    f"⏳ Не влезло в лимит Telegram ({step.reason}). "
+                    f"Понижаю качество: {label(step.level, step.side)}...",
+                )
 
-        video_note = FSInputFile(output_path)
-        await message.answer_video_note(video_note=video_note, length=384)
+        async with ENCODE_SLOTS:
+            sent = await render_and_send(
+                input_path, output_path, info, send, safe=True, on_step=on_step
+            )
+
+        notes = []
+        if is_trimmed(info):
+            notes.append(f"✂️ Видео длиннее минуты ({fmt_time(info.duration)}) — в кружок попала первая минута.")
+        if sent.level > 0:
+            notes.append(
+                f"⚠️ Видео слишком крупное для кружка (лимит Telegram — {fmt_mb(MAX_NOTE_BYTES)}), "
+                f"поэтому качество снижено: {label(sent.level, sent.side)}."
+            )
+        if notes:
+            await message.answer("\n".join(notes))
         await status_msg.delete()
 
+    except NoteTooBig:
+        await _edit(status_msg, "❌ Не получилось уложиться в лимит Telegram даже на минимальном качестве. Попробуйте видео покороче.")
     except Exception:
         logging.exception("Ошибка при создании кружка")
-        await status_msg.edit_text("❌ Не удалось создать кружок. Попробуйте позже.")
+        await _edit(status_msg, "❌ Не удалось создать кружок. Попробуйте позже.")
 
     finally:
         for path in (input_path, output_path):
-            if os.path.exists(path):
-                os.remove(path)
+            if path.exists():
+                path.unlink()
 
 
 async def main():
@@ -138,6 +138,7 @@ async def main():
         print("\n[ОШИБКА] Telegram не принял токен. Запустите скрипт снова и вставьте токен заново.")
         sys.exit(2)
     print("Бот запущен. Откройте его в Telegram и отправьте видео. Окно не закрывайте.")
+    # skip_updates не используется: то, что прислали, пока бот был выключен (до 24 ч), обработается после запуска
     await dp.start_polling(bot)
 
 
