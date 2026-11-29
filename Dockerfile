@@ -12,7 +12,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY common.py bot.py sender.py ./
+COPY common.py encoder.py bot.py sender.py ./
 
 # Обычный пользователь вместо root; input/archive/temp создаём заранее
 RUN useradd --create-home --uid 1000 app \
