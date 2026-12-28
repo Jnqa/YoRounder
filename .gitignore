@@ -1,8 +1,14 @@
-!input/.gitkeep
 *.py[cod]
-.envinput/*
+input/*
+!input/.gitkeep
 .venv/
 .env
 __pycache__/
 archive/
 temp/
+
+venv/
+build/
+dist/
+YoRounder.spec
+contacts.json

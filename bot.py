@@ -12,7 +12,7 @@ from aiogram.types import BotCommand, FSInputFile, Message
 
 from common import BASE_DIR, ensure_env, forget
 from encoder import (
-    MAX_NOTE_BYTES, NoteTooBig, fmt_mb, fmt_time, is_trimmed, label, probe, render_and_send,
+    MAX_NOTE_BYTES, NoteTooBig, fmt_mb, label, probe, process_video,
 )
 
 ensure_env("BOT_TOKEN")
@@ -34,7 +34,7 @@ async def cmd_start(message: Message):
     await message.answer(
         "Привет! Пришли мне любое видео (или видеофайлом), и я сделаю из него кружок.\n"
         "Ограничение Telegram: размер исходного файла до 20 МБ. "
-        "Видео длиннее минуты обрежется до первой минуты, "
+        "Видео длиннее минуты разделю на несколько кружков, "
         "а слишком тяжёлое я автоматически сожму (лимит кружка — 12 МБ).\n\n"
         "Команда /id покажет ваш Telegram ID."
     )
@@ -96,14 +96,17 @@ async def handle_video(message: Message):
                     f"Понижаю качество: {label(step.level, step.side)}...",
                 )
 
+        async def on_part(number, count):
+            if count > 1:
+                await _edit(status_msg, f"⏳ Готовлю часть {number} из {count}…")
+
         async with ENCODE_SLOTS:
-            sent = await render_and_send(
-                input_path, output_path, info, send, safe=True, on_step=on_step
+            results = await process_video(
+                input_path, output_path, info, send, safe=True, on_step=on_step, on_part=on_part
             )
 
         notes = []
-        if is_trimmed(info):
-            notes.append(f"✂️ Видео длиннее минуты ({fmt_time(info.duration)}) — в кружок попала первая минута.")
+        sent = max(results, key=lambda result: result.level)
         if sent.level > 0:
             notes.append(
                 f"⚠️ Видео слишком крупное для кружка (лимит Telegram — {fmt_mb(MAX_NOTE_BYTES)}), "

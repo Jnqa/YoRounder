@@ -20,15 +20,14 @@ from encoder import (
     MAX_NOTE_BYTES,
     NoteTooBig,
     QUALITIES,
-    clip_seconds,
     fmt_mb,
     fmt_time,
-    is_trimmed,
+    parts,
     label,
     out_side,
     plan_level,
     probe,
-    render_and_send,
+    process_video,
 )
 
 INPUT_DIR = BASE_DIR / "input"
@@ -39,7 +38,7 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".flv", ".3gp", ".m
 
 # True: удалить из archive только исходники, успешно обработанные в этом запуске.
 # False: оставить их в archive.
-AUTOCLEAN = Trued
+AUTOCLEAN = False
 
 # Максимальное время ожидания ответа Telegram на отправку одного кружка.
 # При таймауте файл останется в input: Telegram мог принять видео, но подтверждение не дошло.
@@ -189,8 +188,8 @@ def _build_summary(files, infos) -> str:
         duration = "длительность неизвестна"
         if info.duration:
             duration = fmt_time(info.duration)
-            if is_trimmed(info):
-                duration += f" \n ✂ обрезка до {fmt_time(clip_seconds(info))}"
+            if len(parts(info)) > 1:
+                duration += f" \n частей: {len(parts(info))}"
 
         level = plan_level(info)
         side = out_side(info, QUALITIES[level])
@@ -292,8 +291,8 @@ async def process_folder() -> None:
             duration = "длительность неизвестна"
             if info.duration:
                 duration = fmt_time(info.duration)
-                if is_trimmed(info):
-                    duration += f" → обрежется до {fmt_time(clip_seconds(info))}"
+                if len(parts(info)) > 1:
+                    duration += f" → частей: {len(parts(info))}"
             say(f"{index}. {file_path.name} — {duration} — {label(level, side)}")
 
         summary_text = _build_summary(files, infos)
@@ -334,6 +333,12 @@ async def process_folder() -> None:
                 )
             )
 
+            def on_part(number, count):
+                state["name"] = f"{video_file.name} · часть {number}/{count}"
+                state["fraction"] = 0.0
+                state["phase"] = "Подготовка"
+                say(state["name"])
+
             def on_progress(fraction):
                 state["fraction"] = fraction
 
@@ -360,12 +365,12 @@ async def process_folder() -> None:
                 )
 
             try:
-                result = await render_and_send(
+                results = await process_video(
                     video_file,
                     temp_output,
                     info,
                     send,
-                    on_step=on_step,
+                    on_part=on_part, on_step=on_step,
                     on_progress=on_progress,
                 )
 
@@ -375,7 +380,7 @@ async def process_folder() -> None:
 
                 say(
                     f"Успешно отправлено: {video_file.name} — "
-                    f"{label(result.level, result.side)}, {fmt_mb(result.size)}. "
+                    f"кружков: {len(results)}, {fmt_mb(sum(r.size for r in results))}. "
                     "Исходник перемещён в archive."
                 )
 
@@ -470,7 +475,7 @@ async def process_folder() -> None:
             )
 
         if sent_count == len(files):
-            notify_mac("Готово!", f"Успешно отправлено кружков: {sent_count} из {len(files)}.")
+            notify_mac("Готово!", f"Успешно отправлено видео: {sent_count} из {len(files)}.")
         elif sent_count > 0:
             notify_mac(
                 "Завершено с ошибками",

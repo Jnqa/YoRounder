@@ -42,7 +42,6 @@ fi
 if [ ! -x "venv/bin/python" ] || ! cmp -s requirements.txt venv/.requirements.installed; then
     echo "Первая настройка, это займёт 1–2 минуты. Нужен интернет..."
     if [ ! -x "venv/bin/python" ]; then
-        rm -rf venv
         "$PY" -m venv venv || fail "Не удалось создать окружение Python."
     fi
     venv/bin/python -m pip install --disable-pip-version-check -q -r requirements.txt \
