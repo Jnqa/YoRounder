@@ -4,19 +4,21 @@
 
 Превращает обычные видео в круглые видеосообщения Telegram. Перетащите несколько файлов в окно, проверьте кадр и отправьте их в выбранный чат. Можно просто сохранить MP4 на компьютер без бота и подключения к Telegram.
 
-[Скачать исходники](https://github.com/Jnqa/YoRounder/archive/refs/heads/main.zip) · [Сборки для Windows и macOS](https://github.com/Jnqa/YoRounder/actions/workflows/desktop.yml) · [Пошаговая инструкция](Инструкция.md)
+[Скачать исходники](https://github.com/Jnqa/YoRounder/archive/refs/heads/main.zip) · [Скачать приложение](https://github.com/Jnqa/YoRounder/releases/latest) · [Пошаговая инструкция](Инструкция.md)
 
 ![Очередь из трёх видео с миниатюрами и круглым предпросмотром выбранного кадра](docs/desktop.png)
 
 ## Первый запуск
 
-В разделе **Actions** откройте успешную сборку YoRounder desktop и скачайте архив из **Artifacts**. Для скачивания войдите в GitHub. Распакуйте архив полностью.
+Откройте [последний релиз](https://github.com/Jnqa/YoRounder/releases/latest) и выберите файл в **Assets**. Вход в GitHub не нужен. Сборки появляются после успешной проверки каждой платформы.
 
-| Система | Архив | Что открыть |
+| Система | Файл | Как запустить |
 | --- | --- | --- |
-| Windows x64 | YoRounder-Windows-X64 | `YoRounder.exe` |
-| Mac с Apple Silicon | YoRounder-macOS-ARM64 | Распакуйте вложенный ZIP и откройте `YoRounder.app` |
-| Mac с Intel | YoRounder-macOS-X64 | Распакуйте вложенный ZIP и откройте `YoRounder.app` |
+| Windows x64 | `YoRounder.exe` | Откройте двойным щелчком |
+| Mac с Apple Silicon | `YoRounder-macOS-ARM64.zip` | Распакуйте и перенесите YoRounder в «Программы» |
+| Mac с Intel | `YoRounder-macOS-X64.zip` | Распакуйте и перенесите YoRounder в «Программы» |
+
+Приложение без подписи издателя. При первом запуске система может показать предупреждение.
 
 **Из исходников** тоже можно запустить двойным щелчком. Установите [Python 3.12 с Tk](https://www.python.org/downloads/), распакуйте проект в доступную для записи папку и откройте `YoRounder.bat` на Windows или `YoRounder.command` на Mac. При первом запуске понадобится интернет. FFmpeg устанавливается вместе с зависимостями.
 
